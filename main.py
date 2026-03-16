@@ -1,89 +1,260 @@
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox
 from PIL import Image
 import os
+
 
 class ImageToPDFConverter:
     def __init__(self, master):
         self.master = master
-        master.title("🖼️ Image to PDF Converter")
-        master.geometry("500x400")
-        master.resizable(False, False)
-        master.configure(bg="#1e1e2f")  # Dark background
-
         self.image_paths = []
 
-        # ---- Title ----
-        self.title_label = tk.Label(master, text="Select Images to Convert to PDF", 
-                                    font=("Helvetica", 16, "bold"), fg="white", bg="#1e1e2f")
-        self.title_label.pack(pady=15)
+        master.title("Image to PDF Converter")
+        master.geometry("580x560")
+        master.resizable(False, False)
+        master.configure(bg="#0f0f13")
 
-        # ---- Buttons Frame ----
-        self.button_frame = tk.Frame(master, bg="#1e1e2f")
-        self.button_frame.pack(pady=10)
+        self._build_ui()
 
-        self.select_button = tk.Button(self.button_frame, text="➕ Select Images", command=self.select_images,
-                                       font=("Helvetica", 12), bg="#00bfff", fg="white", activebackground="#009acd")
-        self.select_button.grid(row=0, column=0, padx=10, pady=5)
+    # ------------------------------------------------------------------ #
+    #  UI CONSTRUCTION                                                     #
+    # ------------------------------------------------------------------ #
 
-        self.convert_button = tk.Button(self.button_frame, text="📄 Convert to PDF", command=self.convert_to_pdf,
-                                        font=("Helvetica", 12), bg="#32cd32", fg="white", activebackground="#228b22")
-        self.convert_button.grid(row=0, column=1, padx=10, pady=5)
+    def _build_ui(self):
+        # ── Top accent bar ────────────────────────────────────────────── #
+        accent_bar = tk.Frame(self.master, bg="#4f8ef7", height=3)
+        accent_bar.pack(fill="x", side="top")
 
-        # ---- Selected images list ----
-        self.list_label = tk.Label(master, text="Selected Images:", font=("Helvetica", 12, "bold"),
-                                   fg="white", bg="#1e1e2f")
-        self.list_label.pack(pady=(20,5))
+        # ── Header ───────────────────────────────────────────────────── #
+        header = tk.Frame(self.master, bg="#0f0f13", pady=22)
+        header.pack(fill="x", padx=30)
 
-        self.listbox_frame = tk.Frame(master)
-        self.listbox_frame.pack(padx=20, fill="both", expand=True)
+        tk.Label(
+            header,
+            text="IMAGE  TO  PDF",
+            font=("Courier", 18, "bold"),
+            fg="#ffffff",
+            bg="#0f0f13",
+        ).pack(anchor="w")
 
-        self.scrollbar = tk.Scrollbar(self.listbox_frame)
-        self.scrollbar.pack(side="right", fill="y")
+        tk.Label(
+            header,
+            text="Select, arrange, and convert images into a single PDF document.",
+            font=("Courier", 9),
+            fg="#5a5a72",
+            bg="#0f0f13",
+        ).pack(anchor="w", pady=(3, 0))
 
-        self.listbox = tk.Listbox(self.listbox_frame, selectmode="extended", yscrollcommand=self.scrollbar.set,
-                                  font=("Helvetica", 10), bg="#2e2e3f", fg="white", selectbackground="#00bfff")
-        self.listbox.pack(fill="both", expand=True)
-        self.scrollbar.config(command=self.listbox.yview)
+        # ── Divider ───────────────────────────────────────────────────── #
+        tk.Frame(self.master, bg="#1e1e2a", height=1).pack(fill="x", padx=30)
+
+        # ── Action Buttons ────────────────────────────────────────────── #
+        btn_frame = tk.Frame(self.master, bg="#0f0f13", pady=18)
+        btn_frame.pack(fill="x", padx=30)
+
+        self.select_btn = self._make_button(
+            btn_frame,
+            text="SELECT IMAGES",
+            bg="#1a1a26",
+            fg="#4f8ef7",
+            hover_bg="#22223a",
+            command=self.select_images,
+        )
+        self.select_btn.pack(side="left", padx=(0, 10))
+
+        self.clear_btn = self._make_button(
+            btn_frame,
+            text="CLEAR LIST",
+            bg="#1a1a26",
+            fg="#888898",
+            hover_bg="#22223a",
+            command=self.clear_list,
+        )
+        self.clear_btn.pack(side="left")
+
+        self.convert_btn = self._make_button(
+            btn_frame,
+            text="CONVERT TO PDF",
+            bg="#4f8ef7",
+            fg="#ffffff",
+            hover_bg="#6aa0ff",
+            command=self.convert_to_pdf,
+        )
+        self.convert_btn.pack(side="right")
+
+        # ── List section ──────────────────────────────────────────────── #
+        list_header = tk.Frame(self.master, bg="#0f0f13")
+        list_header.pack(fill="x", padx=30)
+
+        tk.Label(
+            list_header,
+            text="SELECTED FILES",
+            font=("Courier", 8, "bold"),
+            fg="#5a5a72",
+            bg="#0f0f13",
+        ).pack(side="left")
+
+        self.count_label = tk.Label(
+            list_header,
+            text="0 files",
+            font=("Courier", 8),
+            fg="#4f8ef7",
+            bg="#0f0f13",
+        )
+        self.count_label.pack(side="right")
+
+        # ── Listbox container ─────────────────────────────────────────── #
+        list_frame = tk.Frame(
+            self.master, bg="#12121a", bd=0, highlightthickness=1,
+            highlightbackground="#1e1e2a"
+        )
+        list_frame.pack(fill="both", expand=True, padx=30, pady=(6, 0))
+
+        scrollbar = tk.Scrollbar(list_frame, troughcolor="#12121a", bg="#1e1e2a",
+                                  activebackground="#2e2e3a", relief="flat", width=8)
+        scrollbar.pack(side="right", fill="y")
+
+        self.listbox = tk.Listbox(
+            list_frame,
+            yscrollcommand=scrollbar.set,
+            font=("Courier", 10),
+            bg="#12121a",
+            fg="#c8c8d8",
+            selectbackground="#1e2f52",
+            selectforeground="#4f8ef7",
+            activestyle="none",
+            relief="flat",
+            bd=0,
+            highlightthickness=0,
+            cursor="hand2",
+        )
+        self.listbox.pack(fill="both", expand=True, padx=0)
+        scrollbar.config(command=self.listbox.yview)
+
+        # ── Status bar ────────────────────────────────────────────────── #
+        tk.Frame(self.master, bg="#1e1e2a", height=1).pack(fill="x", padx=30, pady=(10, 0))
+
+        status_bar = tk.Frame(self.master, bg="#0f0f13", pady=10)
+        status_bar.pack(fill="x", padx=30)
+
+        self.status_label = tk.Label(
+            status_bar,
+            text="Ready",
+            font=("Courier", 8),
+            fg="#5a5a72",
+            bg="#0f0f13",
+        )
+        self.status_label.pack(side="left")
+
+        tk.Label(
+            status_bar,
+            text="Code by Imran",
+            font=("Courier", 8),
+            fg="#ffffff",
+            bg="#0f0f13",
+        ).pack(side="right")
+
+    # ------------------------------------------------------------------ #
+    #  WIDGET HELPERS                                                      #
+    # ------------------------------------------------------------------ #
+
+    def _make_button(self, parent, text, bg, fg, hover_bg, command):
+        btn = tk.Button(
+            parent,
+            text=text,
+            command=command,
+            font=("Courier", 9, "bold"),
+            bg=bg,
+            fg=fg,
+            activebackground=hover_bg,
+            activeforeground=fg,
+            relief="flat",
+            bd=0,
+            padx=16,
+            pady=9,
+            cursor="hand2",
+        )
+        btn.bind("<Enter>", lambda e, b=btn, h=hover_bg: b.configure(bg=h))
+        btn.bind("<Leave>", lambda e, b=btn, orig=bg: b.configure(bg=orig))
+        return btn
+
+    def _set_status(self, message, color="#5a5a72"):
+        self.status_label.config(text=message, fg=color)
+        self.master.update_idletasks()
+
+    # ------------------------------------------------------------------ #
+    #  LOGIC                                                               #
+    # ------------------------------------------------------------------ #
 
     def select_images(self):
-        file_paths = filedialog.askopenfilenames(title="Select Images",
-                                                 filetypes=[("Image files", "*.jpg;*.jpeg;*.png;*.bmp")])
-        if file_paths:
-            for path in file_paths:
-                if path not in self.image_paths:
-                    self.image_paths.append(path)
-                    self.listbox.insert(tk.END, os.path.basename(path))
+        file_paths = filedialog.askopenfilenames(
+            title="Select Images",
+            filetypes=[("Image files", "*.jpg *.jpeg *.png *.bmp *.tiff *.webp")],
+        )
+        added = 0
+        for path in file_paths:
+            if path not in self.image_paths:
+                self.image_paths.append(path)
+                self.listbox.insert(tk.END, f"  {os.path.basename(path)}")
+                added += 1
+
+        total = len(self.image_paths)
+        self.count_label.config(text=f"{total} file{'s' if total != 1 else ''}")
+
+        if added:
+            self._set_status(f"Added {added} image{'s' if added > 1 else ''}.", "#4f8ef7")
+        else:
+            self._set_status("No new images added.", "#5a5a72")
+
+    def clear_list(self):
+        self.listbox.delete(0, tk.END)
+        self.image_paths.clear()
+        self.count_label.config(text="0 files")
+        self._set_status("List cleared.", "#5a5a72")
 
     def convert_to_pdf(self):
         if not self.image_paths:
-            messagebox.showwarning("No Images", "Please select images first!")
+            messagebox.showwarning("No Images Selected", "Please select at least one image before converting.")
             return
 
-        pdf_path = filedialog.asksaveasfilename(title="Save PDF As",
-                                                defaultextension=".pdf",
-                                                filetypes=[("PDF files", "*.pdf")])
+        pdf_path = filedialog.asksaveasfilename(
+            title="Save PDF As",
+            defaultextension=".pdf",
+            filetypes=[("PDF files", "*.pdf")],
+        )
         if not pdf_path:
             return
 
+        self._set_status("Converting...", "#f7c84f")
         image_list = []
+
         try:
             for img_path in self.image_paths:
                 img = Image.open(img_path)
-                if img.mode == "RGBA":
+                if img.mode in ("RGBA", "P", "LA"):
                     img = img.convert("RGB")
                 image_list.append(img)
 
             if image_list:
                 image_list[0].save(pdf_path, save_all=True, append_images=image_list[1:])
-                messagebox.showinfo("Success ✅", f"PDF saved at:\n{pdf_path}")
-                # Clear selection
-                self.listbox.delete(0, tk.END)
-                self.image_paths.clear()
+                self._set_status(f"Saved: {os.path.basename(pdf_path)}", "#4fcf8e")
+                messagebox.showinfo(
+                    "Conversion Complete",
+                    f"PDF successfully saved to:\n{pdf_path}",
+                )
+                self.clear_list()
             else:
-                messagebox.showerror("Error ❌", "No valid images to convert.")
-        except Exception as e:
-            messagebox.showerror("Error ❌", f"Failed to create PDF:\n{e}")
+                messagebox.showerror("Conversion Failed", "No valid images could be processed.")
+                self._set_status("Conversion failed.", "#f75a5a")
+
+        except Exception as exc:
+            messagebox.showerror("Error", f"An error occurred during conversion:\n\n{exc}")
+            self._set_status("Error during conversion.", "#f75a5a")
+
+
+# ------------------------------------------------------------------ #
+#  ENTRY POINT                                                         #
+# ------------------------------------------------------------------ #
 
 if __name__ == "__main__":
     root = tk.Tk()
